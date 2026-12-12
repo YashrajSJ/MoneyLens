@@ -98,10 +98,12 @@ const createBudgetService = async ({ userId, payload }) => {
   }
 
   try {
-    return await Budget.create({
+    const budget = await Budget.create({
       ...payload,
       userId,
     });
+    await deleteUserAnalyticsCache(userId);
+    return budget;
   } catch (error) {
     if (error.code === 11000) {
       throw new ApiError(
@@ -180,6 +182,7 @@ const updateBudgetService = async ({ budget, payload }) => {
   });
 
   await budget.save();
+  await deleteUserAnalyticsCache(budget.userId);
 
   return budget;
 };
@@ -189,6 +192,7 @@ const deleteBudgetService = async ({ userId, budget }) => {
     _id: budget._id,
     userId,
   });
+  await deleteUserAnalyticsCache(userId);
 };
 
 export {

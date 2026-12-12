@@ -5,7 +5,7 @@ import { analyticsApi } from "../api/analyticsApi";
 
 export const useDashboardAnalytics = (filters) => {
   return useQuery({
-    queryKey: queryKeys.analytics("dashboard", filters),
+    queryKey: queryKeys.dashboard(filters),
     queryFn: () => analyticsApi.getDashboard(filters),
   });
 };

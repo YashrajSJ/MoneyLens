@@ -1,0 +1,115 @@
+name: moneylens-staging
+
+services:
+  mongo:
+    image: mongo:8.0
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand({ping:1}).ok === 1 ? 0 : 1)"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  mongo-init:
+    image: mongo:8.0
+    depends_on:
+      mongo:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - |
+        mongosh --host mongo --quiet --eval '
+          try { rs.status(); }
+          catch (error) {
+            if (error.codeName !== "NotYetInitialized") throw error;
+            rs.initiate({_id:"rs0",members:[{_id:0,host:"mongo:27017"}]});
+          }'
+        for attempt in {1..45}; do
+          if mongosh --host mongo --quiet --eval 'quit(db.hello().isWritablePrimary ? 0 : 1)'; then
+            exit 0
+          fi
+          sleep 1
+        done
+        exit 1
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+    ports:
+      - "127.0.0.1:8025:8025"
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: dockerfile
+    environment:
+      NODE_ENV: production
+      MONGO_URI: mongodb://mongo:27017/moneylens_staging?replicaSet=rs0
+      REDIS_URL: redis://redis:6379
+      CORS_ORIGIN: http://localhost:5178
+      FRONTEND_URL: http://localhost:5178
+      ENABLE_WORKERS: "true"
+      ACCESS_TOKEN_SECRET: local-staging-access-only-not-for-deployment
+      REFRESH_TOKEN_SECRET: local-staging-refresh-only-not-for-deployment
+      ACCESS_TOKEN_EXPIRY: 15m
+      REFRESH_TOKEN_EXPIRY: 7d
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_USER: local-only
+      SMTP_PASS: local-only
+      MAIL_FROM: MoneyLens <staging@example.test>
+      AI_API_KEY: ${STAGING_AI_API_KEY:-not-configured}
+      AI_MODEL: gemini-3.1-flash-lite
+      CLOUDINARY_CLOUD_NAME: ${STAGING_CLOUDINARY_CLOUD_NAME:-not-configured}
+      CLOUDINARY_API_KEY: ${STAGING_CLOUDINARY_API_KEY:-not-configured}
+      CLOUDINARY_API_SECRET: ${STAGING_CLOUDINARY_API_SECRET:-not-configured}
+    volumes:
+      - ./backend/scripts/seed-staging.mjs:/app/scripts/seed-staging.mjs:ro
+    depends_on:
+      mongo-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8000/api/v1/healthcheck').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 4s
+      retries: 10
+      start_period: 10s
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.staging
+    ports:
+      - "127.0.0.1:5178:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  k6:
+    image: grafana/k6:1.5.0
+    profiles: ["benchmark"]
+    volumes:
+      - ./docs/performance:/bench:ro
+      - ./docs/performance/results:/results
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  mongo-data:

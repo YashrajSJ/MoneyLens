@@ -7,6 +7,11 @@ import { RECEIPT_STATUSES } from "../../src/modules/receipt/receipt.constants.js
 const generateContentMock = jest.fn();
 
 jest.unstable_mockModule("@google/generative-ai", () => ({
+  SchemaType: {
+    OBJECT: "object",
+    STRING: "string",
+    NUMBER: "number",
+  },
   GoogleGenerativeAI: jest.fn(() => ({
     getGenerativeModel: jest.fn(() => ({
       generateContent: generateContentMock,
@@ -45,7 +50,6 @@ describe("Receipt AI Parsing With Mocked Gemini", () => {
     generateContentMock.mockResolvedValue({
       response: {
         text: () => `
-Here is the extracted JSON:
 {
   "merchantName": "D-Mart",
   "amount": 1200,

@@ -1,12 +1,15 @@
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 import { authApi } from "../features/auth/api/authApi";
 import { AuthLayout } from "../components/layout/AuthLayout";
+import { queryKeys } from "../constants/queryKeys";
 
 export const LoginPage = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const [form, setForm] = useState({
     email: "",
@@ -32,11 +35,13 @@ export const LoginPage = () => {
     try {
       setLoading(true);
 
-      await authApi.login({
+      const { user } = await authApi.login({
         ...form,
         email: form.email.trim().toLowerCase(),
       });
 
+      await queryClient.cancelQueries({ queryKey: queryKeys.currentUser });
+      queryClient.setQueryData(queryKeys.currentUser, user);
       toast.success("Login successful");
       navigate("/dashboard", { replace: true });
     } catch (error) {

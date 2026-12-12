@@ -3,6 +3,7 @@ import { asyncHandler } from "../../utils/asyncHandler.js";
 
 import {
   forgotPasswordService,
+  getCurrentUserService,
   loginUserService,
   logoutUserService,
   refreshAccessTokenService,

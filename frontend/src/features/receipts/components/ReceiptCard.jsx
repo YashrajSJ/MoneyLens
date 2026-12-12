@@ -99,6 +99,12 @@ export const ReceiptCard = ({
             </div>
           )}
 
+          {receipt.transactionId && (
+            <p className="mt-4 text-sm font-medium text-emerald-700">
+              Linked to a transaction
+            </p>
+          )}
+
           <div className="mt-5 flex flex-wrap gap-2">
             {canPrepareDraft && (
               <button

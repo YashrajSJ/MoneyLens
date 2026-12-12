@@ -64,6 +64,34 @@ export const usePrepareReceiptTransaction = () => {
   });
 };
 
+export const useConfirmReceiptTransaction = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: receiptsApi.confirmTransaction,
+    onSuccess: async () => {
+      for (const key of [
+        "transactions",
+        "accounts",
+        "budgets",
+        "currentBudget",
+        "dashboard",
+        "analytics",
+      ]) {
+        queryClient.invalidateQueries({ queryKey: [key] });
+      }
+      await queryClient.invalidateQueries({ queryKey: ["receipts"] });
+      toast.success("Transaction created from receipt");
+    },
+    onError: (error) => {
+      toast.error(error.message || "Failed to confirm receipt transaction");
+      if (error.statusCode === 409) {
+        queryClient.invalidateQueries({ queryKey: ["receipts"] });
+      }
+    },
+  });
+};
+
 export const useDeleteReceipt = () => {
   const queryClient = useQueryClient();
 

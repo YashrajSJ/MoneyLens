@@ -390,7 +390,7 @@ const processDueRecurringTransactionsService = async ({
   });
 
   if (processed.length > 0) {
-  await deleteUserAnalyticsCache(userId);
+    await deleteUserAnalyticsCache(userId);
   }
 
   return {
@@ -426,6 +426,7 @@ const pauseRecurringTransactionService = async ({ userId, transactionId }) => {
   ).lean();
 
   if (transaction) {
+    await deleteUserAnalyticsCache(userId);
     return transaction;
   }
 
@@ -477,6 +478,7 @@ const resumeRecurringTransactionService = async ({ userId, transactionId }) => {
   }
 
   await transaction.save();
+  await deleteUserAnalyticsCache(userId);
 
   return transaction;
 };

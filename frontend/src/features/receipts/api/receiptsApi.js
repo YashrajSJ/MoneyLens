@@ -44,6 +44,14 @@ export const receiptsApi = {
     return response.data.data;
   },
 
+  confirmTransaction: async ({ receiptId, payload }) => {
+    const response = await apiClient.post(
+      endpoints.receipts.confirmTransaction(receiptId),
+      payload,
+    );
+    return response.data.data;
+  },
+
   deleteReceipt: async (receiptId) => {
     const response = await apiClient.delete(endpoints.receipts.byId(receiptId));
     return response.data.data;

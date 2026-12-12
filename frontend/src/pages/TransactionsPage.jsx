@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Download, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 
 import { TransactionFilters } from "../features/transactions/components/TransactionFilters";
 import { TransactionFormModal } from "../features/transactions/components/TransactionFormModal";
@@ -57,15 +57,8 @@ export const TransactionsPage = () => {
 
   const transactions = data?.transactions || [];
   const pagination = data?.pagination;
+  const totals = data?.totals;
   const accounts = accountData?.accounts || [];
-
-  const pageIncome = transactions
-    .filter((transaction) => transaction.type === "INCOME")
-    .reduce((total, transaction) => total + Number(transaction.amount || 0), 0);
-
-  const pageExpenses = transactions
-    .filter((transaction) => transaction.type === "EXPENSE")
-    .reduce((total, transaction) => total + Number(transaction.amount || 0), 0);
 
   const openCreateForm = () => {
     setSelectedTransaction(null);
@@ -227,25 +220,28 @@ export const TransactionsPage = () => {
           </div>
         </section>
 
-        <section className="grid gap-4 md:grid-cols-3">
+        <section aria-label="Filtered transaction totals" className="grid gap-4 md:grid-cols-3">
+          <p className="text-sm text-slate-600 md:col-span-3">
+            Totals include completed transactions matching your filters across all pages.
+          </p>
           <article className="rounded-2xl border border-slate-200 bg-white/90 p-5 shadow-sm backdrop-blur">
-            <p className="text-sm text-slate-500">Page income</p>
+            <p className="text-sm text-slate-500">Total income</p>
             <p className="mt-3 text-2xl font-semibold text-emerald-600">
-              {formatCurrency(pageIncome)}
+              {totals ? formatCurrency(totals.totalIncome) : "-"}
             </p>
           </article>
 
           <article className="rounded-2xl border border-slate-200 bg-white/90 p-5 shadow-sm backdrop-blur">
-            <p className="text-sm text-slate-500">Page expenses</p>
+            <p className="text-sm text-slate-500">Total expenses</p>
             <p className="mt-3 text-2xl font-semibold text-red-500">
-              {formatCurrency(pageExpenses)}
+              {totals ? formatCurrency(totals.totalExpenses) : "-"}
             </p>
           </article>
 
           <article className="rounded-2xl border border-slate-200 bg-white/90 p-5 shadow-sm backdrop-blur">
             <p className="text-sm text-slate-500">Net movement</p>
             <p className="mt-3 text-2xl font-semibold text-slate-950">
-              {formatCurrency(pageIncome - pageExpenses)}
+              {totals ? formatCurrency(totals.netMovement) : "-"}
             </p>
           </article>
         </section>
@@ -277,14 +273,6 @@ export const TransactionsPage = () => {
                 Delete selected ({selectedIds.length})
               </button>
             )}
-
-            <button
-              type="button"
-              className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
-            >
-              <Download size={16} />
-              Export CSV later
-            </button>
           </div>
         </div>
 

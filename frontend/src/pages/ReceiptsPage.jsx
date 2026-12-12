@@ -1,12 +1,14 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { FileImage } from "lucide-react";
 import { toast } from "sonner";
 
+import { useAccounts } from "../features/accounts/hooks/useAccounts";
 import { ReceiptCard } from "../features/receipts/components/ReceiptCard";
 import { ReceiptDraftModal } from "../features/receipts/components/ReceiptDraftModal";
 import { ReceiptFilters } from "../features/receipts/components/ReceiptFilters";
 import { ReceiptUploadPanel } from "../features/receipts/components/ReceiptUploadPanel";
 import {
+  useConfirmReceiptTransaction,
   useDeleteReceipt,
   usePrepareReceiptTransaction,
   useReceipts,
@@ -31,6 +33,7 @@ const cleanFilters = (filters) => {
 export const ReceiptsPage = () => {
   const [filters, setFilters] = useState(initialFilters);
   const [draftState, setDraftState] = useState(null);
+  const isConfirming = useRef(false);
 
   const queryFilters = useMemo(() => cleanFilters(filters), [filters]);
 
@@ -39,6 +42,8 @@ export const ReceiptsPage = () => {
   const retryMutation = useRetryReceiptParsing();
   const deleteMutation = useDeleteReceipt();
   const prepareMutation = usePrepareReceiptTransaction();
+  const confirmMutation = useConfirmReceiptTransaction();
+  const accountsQuery = useAccounts();
 
   const receipts = data?.receipts || [];
   const pagination = data?.pagination;
@@ -47,7 +52,25 @@ export const ReceiptsPage = () => {
     scanMutation.isPending ||
     retryMutation.isPending ||
     deleteMutation.isPending ||
-    prepareMutation.isPending;
+    prepareMutation.isPending ||
+    confirmMutation.isPending;
+
+  const handleConfirmDraft = async (payload) => {
+    if (isConfirming.current || !draftState) return;
+    isConfirming.current = true;
+
+    try {
+      await confirmMutation.mutateAsync({
+        receiptId: draftState.receipt._id,
+        payload,
+      });
+      setDraftState(null);
+    } catch (error) {
+      if (error.statusCode === 409) setDraftState(null);
+    } finally {
+      isConfirming.current = false;
+    }
+  };
 
   const handlePrepareDraft = async (receipt) => {
     try {
@@ -100,7 +123,7 @@ export const ReceiptsPage = () => {
     );
   }
 
-  if (isError) {
+  if (isError && !data) {
     return (
       <div className="rounded-2xl border border-red-100 bg-white/90 p-8 text-center shadow-sm backdrop-blur">
         <p className="text-sm font-semibold text-red-600">
@@ -193,8 +216,12 @@ export const ReceiptsPage = () => {
 
       {draftState && (
         <ReceiptDraftModal
+          key={draftState.receipt._id}
           receipt={draftState.receipt}
           draft={draftState.draft}
+          accountsQuery={accountsQuery}
+          onSubmit={handleConfirmDraft}
+          isSubmitting={confirmMutation.isPending}
           onClose={() => setDraftState(null)}
         />
       )}

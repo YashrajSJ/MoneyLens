@@ -16,6 +16,7 @@ import {
 
 import { Budget } from "../budget/budget.model.js";
 import { BUDGET_STATUSES } from "../budget/budget.constants.js";
+import { RECURRING_STATUS } from "../transaction/transaction.constants.js";
 
 const toObjectId = (id) => new mongoose.Types.ObjectId(String(id));
 
@@ -912,7 +913,8 @@ const getDashboardAnalyticsService = async ({ userId, query }) => {
     trends,
     recentTransactions,
     budgetProgress,
-    heathScore,
+    healthScore,
+    upcomingPayments,
   ] = await Promise.all([
     getSummaryService({ userId, query: dashboardQuery }),
 
@@ -946,6 +948,19 @@ const getDashboardAnalyticsService = async ({ userId, query }) => {
       userId,
       query: dashboardQuery,
     }),
+
+    Transaction.find({
+      userId,
+      ...(dashboardQuery.accountId && { accountId: dashboardQuery.accountId }),
+      type: "EXPENSE",
+      isRecurring: true,
+      recurringStatus: RECURRING_STATUS.ACTIVE,
+      nextRecurringDate: { $gte: new Date() },
+    })
+      .select("description merchantName category nextRecurringDate amount")
+      .sort({ nextRecurringDate: 1, _id: 1 })
+      .limit(3)
+      .lean(),
   ]);
 
   return {
@@ -956,6 +971,7 @@ const getDashboardAnalyticsService = async ({ userId, query }) => {
     recentTransactions,
     budgetProgress,
     healthScore,
+    upcomingPayments,
   };
 };
 

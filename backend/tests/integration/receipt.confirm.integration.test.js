@@ -1,10 +1,7 @@
 import { Account } from "../../src/modules/account/account.model.js";
 import { Receipt } from "../../src/modules/receipt/receipt.model.js";
 import { Transaction } from "../../src/modules/transaction/transaction.model.js";
-import {
-  createAccount,
-  registerAndLoginUser,
-} from "../helpers/testHelpers.js";
+import { createAccount, registerAndLoginUser } from "../helpers/testHelpers.js";
 
 describe("Receipt Confirm Transaction", () => {
   const createParsedReceipt = async (userId) => {
@@ -40,7 +37,7 @@ describe("Receipt Confirm Transaction", () => {
     merchantName: "D-Mart",
   });
 
-  test("should create transaction from parsed receipt and link receipt", async () => {
+  test("should save only after confirmation and use the reviewed amount", async () => {
     const { agent, user } = await registerAndLoginUser();
 
     const accountResponse = await createAccount(agent, {
@@ -50,12 +47,23 @@ describe("Receipt Confirm Transaction", () => {
     const accountId = accountResponse.body.data.account._id;
     const receipt = await createParsedReceipt(user._id);
 
+    const draft = await agent.post(
+      `/api/v1/receipts/${receipt._id}/prepare-transaction`,
+    );
+    expect(draft.statusCode).toBe(200);
+    expect(draft.body.data.transactionDraft.amount).toBe(1200);
+    expect(await Transaction.countDocuments({ receiptId: receipt._id })).toBe(
+      0,
+    );
+    expect((await Account.findById(accountId).lean()).balance).toBe(10000);
+
     const response = await agent
       .post(`/api/v1/receipts/${receipt._id}/confirm-transaction`)
-      .send(createConfirmPayload(accountId));
+      .send({ ...createConfirmPayload(accountId), amount: 1250 });
 
     expect(response.statusCode).toBe(201);
     expect(response.body.success).toBe(true);
+    expect(response.body.data.transaction.amount).toBe(1250);
 
     expect(response.body.data.transaction.receiptId).toBe(String(receipt._id));
     expect(response.body.data.receipt.transactionId).toBe(
@@ -65,7 +73,7 @@ describe("Receipt Confirm Transaction", () => {
     const account = await Account.findById(accountId).lean();
     const updatedReceipt = await Receipt.findById(receipt._id).lean();
 
-    expect(account.balance).toBe(8800);
+    expect(account.balance).toBe(8750);
     expect(String(updatedReceipt.transactionId)).toBe(
       response.body.data.transaction._id,
     );

@@ -59,8 +59,10 @@ export const TransactionFormModal = ({
   onClose,
   onSubmit,
   isSubmitting,
+  receipt,
 }) => {
-  const isEditing = Boolean(transaction);
+  const isReceipt = Boolean(receipt);
+  const isEditing = Boolean(transaction) && !isReceipt;
   const [form, setForm] = useState(() => getInitialForm(transaction));
 
   if (!open) return null;
@@ -86,6 +88,7 @@ export const TransactionFormModal = ({
 
   const handleSubmit = (event) => {
     event.preventDefault();
+    if (isSubmitting) return;
 
     const amount = Number(form.amount);
 
@@ -94,7 +97,7 @@ export const TransactionFormModal = ({
       return;
     }
 
-    if (Number.isNaN(amount) || amount <= 0) {
+    if (!Number.isFinite(amount) || amount <= 0) {
       toast.error("Amount must be greater than zero");
       return;
     }
@@ -114,7 +117,7 @@ export const TransactionFormModal = ({
       return;
     }
 
-    const payload = {
+    const details = {
       accountId: form.accountId,
       type: form.type,
       amount,
@@ -123,34 +126,62 @@ export const TransactionFormModal = ({
       date: new Date(form.date).toISOString(),
       paymentMethod: form.paymentMethod,
       merchantName: form.merchantName.trim() || undefined,
-      status: form.status,
-      isRecurring: form.isRecurring,
-      recurringInterval: form.isRecurring ? form.recurringInterval : undefined,
     };
 
-    onSubmit(payload);
+    onSubmit(
+      isReceipt
+        ? details
+        : {
+            ...details,
+            status: form.status,
+            isRecurring: form.isRecurring,
+            recurringInterval: form.isRecurring
+              ? form.recurringInterval
+              : undefined,
+          },
+    );
   };
 
   return (
-    <div className="fixed inset-x-0 bottom-0 top-16 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/45 px-4 py-6 backdrop-blur-sm">
-      <section className="max-h-[calc(100vh-7rem)] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
+    <div
+      className={`fixed inset-x-0 bottom-0 ${isReceipt ? "top-0 z-[100]" : "top-16 z-50"} flex items-start justify-center overflow-y-auto bg-slate-950/45 px-4 py-6 backdrop-blur-sm`}
+    >
+      <section
+        role={isReceipt ? "dialog" : undefined}
+        aria-modal={isReceipt ? true : undefined}
+        aria-labelledby={isReceipt ? "receipt-review-title" : undefined}
+        className="max-h-[calc(100vh-7rem)] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl"
+      >
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-sm font-medium text-emerald-700">
-              {isEditing ? "Edit transaction" : "New transaction"}
+              {isReceipt
+                ? "AI transaction draft"
+                : isEditing
+                  ? "Edit transaction"
+                  : "New transaction"}
             </p>
-            <h2 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">
-              {isEditing ? "Update transaction" : "Add transaction"}
+            <h2
+              id={isReceipt ? "receipt-review-title" : undefined}
+              className="mt-1 text-2xl font-semibold tracking-tight text-slate-950"
+            >
+              {isReceipt
+                ? "Review receipt transaction"
+                : isEditing
+                  ? "Update transaction"
+                  : "Add transaction"}
             </h2>
             <p className="mt-1 text-sm text-slate-500">
-              Transactions update account balances only after backend validation
-              succeeds.
+              {isReceipt
+                ? "Check the extracted details against the receipt before recording the transaction."
+                : "Transactions update account balances only after backend validation succeeds."}
             </p>
           </div>
 
           <button
             type="button"
             onClick={onClose}
+            disabled={isSubmitting}
             className="rounded-lg border border-slate-200 p-2 text-slate-500 transition hover:bg-slate-50"
             aria-label="Close transaction form"
           >
@@ -158,12 +189,24 @@ export const TransactionFormModal = ({
           </button>
         </div>
 
+        {receipt?.imageUrl && (
+          <img
+            src={receipt.imageUrl}
+            alt={receipt.originalName || "Uploaded receipt"}
+            className="mt-4 h-40 w-full rounded-lg bg-slate-50 object-contain"
+          />
+        )}
+
         {accounts.length === 0 ? (
           <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
             Create an account first before adding transactions.
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <form
+            onSubmit={handleSubmit}
+            inert={isReceipt && isSubmitting}
+            className="mt-6 space-y-4"
+          >
             <div className="grid gap-4 md:grid-cols-2">
               <div>
                 <label
@@ -338,64 +381,69 @@ export const TransactionFormModal = ({
                 />
               </div>
 
-              <div>
-                <label
-                  htmlFor="transactionStatus"
-                  className="mb-1.5 block text-sm font-medium text-slate-700"
-                >
-                  Status
-                </label>
-                <select
-                  id="transactionStatus"
-                  value={form.status}
-                  onChange={(event) =>
-                    updateField("status", event.target.value)
-                  }
-                  className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-emerald-300 focus:ring-4 focus:ring-emerald-50"
-                >
-                  {TRANSACTION_STATUSES.map((status) => (
-                    <option key={status.value} value={status.value}>
-                      {status.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <label className="flex items-center gap-3 text-sm font-medium text-slate-700">
-                <input
-                  type="checkbox"
-                  checked={form.isRecurring}
-                  onChange={(event) =>
-                    updateField("isRecurring", event.target.checked)
-                  }
-                  className="size-4 rounded border-slate-300 text-emerald-600"
-                />
-                Make this recurring
-              </label>
-
-              {form.isRecurring && (
-                <select
-                  value={form.recurringInterval}
-                  onChange={(event) =>
-                    updateField("recurringInterval", event.target.value)
-                  }
-                  className="mt-3 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-emerald-300 focus:ring-4 focus:ring-emerald-50"
-                >
-                  {RECURRING_INTERVALS.map((interval) => (
-                    <option key={interval.value} value={interval.value}>
-                      {interval.label}
-                    </option>
-                  ))}
-                </select>
+              {!isReceipt && (
+                <div>
+                  <label
+                    htmlFor="transactionStatus"
+                    className="mb-1.5 block text-sm font-medium text-slate-700"
+                  >
+                    Status
+                  </label>
+                  <select
+                    id="transactionStatus"
+                    value={form.status}
+                    onChange={(event) =>
+                      updateField("status", event.target.value)
+                    }
+                    className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-emerald-300 focus:ring-4 focus:ring-emerald-50"
+                  >
+                    {TRANSACTION_STATUSES.map((status) => (
+                      <option key={status.value} value={status.value}>
+                        {status.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               )}
             </div>
+
+            {!isReceipt && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <label className="flex items-center gap-3 text-sm font-medium text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={form.isRecurring}
+                    onChange={(event) =>
+                      updateField("isRecurring", event.target.checked)
+                    }
+                    className="size-4 rounded border-slate-300 text-emerald-600"
+                  />
+                  Make this recurring
+                </label>
+
+                {form.isRecurring && (
+                  <select
+                    value={form.recurringInterval}
+                    onChange={(event) =>
+                      updateField("recurringInterval", event.target.value)
+                    }
+                    className="mt-3 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-emerald-300 focus:ring-4 focus:ring-emerald-50"
+                  >
+                    {RECURRING_INTERVALS.map((interval) => (
+                      <option key={interval.value} value={interval.value}>
+                        {interval.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            )}
 
             <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
               <button
                 type="button"
                 onClick={onClose}
+                disabled={isSubmitting}
                 className="inline-flex h-10 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
               >
                 Cancel
@@ -408,9 +456,11 @@ export const TransactionFormModal = ({
               >
                 {isSubmitting
                   ? "Saving..."
-                  : isEditing
-                    ? "Save changes"
-                    : "Create transaction"}
+                  : isReceipt
+                    ? "Confirm transaction"
+                    : isEditing
+                      ? "Save changes"
+                      : "Create transaction"}
               </button>
             </div>
           </form>

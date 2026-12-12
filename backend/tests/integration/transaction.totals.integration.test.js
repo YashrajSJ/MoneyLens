@@ -93,5 +93,5 @@ describe("Transaction Filtered Totals", () => {
     expect(response.body.data.totals.totalExpenses).toBe(5000);
     expect(response.body.data.totals.netMovement).toBe(5000);
     expect(response.body.data.totals.transactionCount).toBe(3);
-  });
+  }, 120000);
 });

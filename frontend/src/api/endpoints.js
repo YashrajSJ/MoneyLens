@@ -59,6 +59,8 @@ export const endpoints = {
     retryParsing: (receiptId) => `/receipts/${receiptId}/retry-parsing`,
     prepareTransaction: (receiptId) =>
       `/receipts/${receiptId}/prepare-transaction`,
+    confirmTransaction: (receiptId) =>
+      `/receipts/${receiptId}/confirm-transaction`,
   },
 
   insights: {

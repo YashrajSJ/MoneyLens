@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { ApiResponse } from "../../utils/ApiResponse.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { logger } from "../../utils/logger.js";
+import { deleteUserAnalyticsCache } from "../../utils/cache.js";
 
 import {
   getDueRecurringTransactionsService,
@@ -75,6 +76,7 @@ const processRecurringTransaction = asyncHandler(async (req, res) => {
     asOf: req.query.asOf ? new Date(req.query.asOf) : new Date(),
     jobId,
   });
+  await deleteUserAnalyticsCache(req.user._id);
 
   logger.info(
     {

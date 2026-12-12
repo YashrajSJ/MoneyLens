@@ -8,7 +8,7 @@ export const createTestUserPayload = (overrides = {}) => {
 
   return {
     fullName: "Test User",
-    username: `testuser_${uniqueId}`,
+    username: `testuser_${uniqueId.slice(0, 16)}`,
     email: `test_${uniqueId}@example.com`,
     password: "Password123!",
     ...overrides,

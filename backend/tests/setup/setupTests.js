@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-import { closeRedisConnection } from "../../src/db/redis.js";
+import { closeRedisConnection, redisConnection } from "../../src/db/redis.js";
 import { closeJobQueues } from "../../src/modules/jobs/job.queue.js";
 
 beforeAll(async () => {
@@ -22,6 +22,14 @@ beforeAll(async () => {
     throw new Error(
       `Refusing to run tests against unsafe database: ${databaseName}`,
     );
+  }
+});
+
+beforeEach(async () => {
+  const keys = redisConnection.scanStream({ match: "rate-limit:*" });
+
+  for await (const batch of keys) {
+    if (batch.length > 0) await redisConnection.del(...batch);
   }
 });
 
