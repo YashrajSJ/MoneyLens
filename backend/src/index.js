@@ -1,6 +1,7 @@
 import  "./config/loadEnv.js";
 import { validateEnv } from "./utils/validateEnv.js";
 import { logger } from "./utils/logger.js";
+import { flushErrorReporting, initErrorReporting } from "./config/sentry.js";
 
 import { closeRedisConnection } from "./db/redis.js";
 import { closeJobQueues } from "./modules/jobs/job.queue.js";
@@ -9,6 +10,7 @@ import { startJobWorkers, stopJobWorkers } from "./modules/jobs/job.worker.js";
 
 
 validateEnv();
+initErrorReporting();
 
 import app from "./app.js";
 import connectDB from "./db/database.js";
@@ -39,6 +41,7 @@ const shutdown = async (signal) => {
     await stopJobWorkers();
     await closeJobQueues();
     await closeRedisConnection();
+    await flushErrorReporting();
 
     process.exit(0);
   } catch (error) {

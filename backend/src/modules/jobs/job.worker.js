@@ -2,6 +2,7 @@ import { Worker } from "bullmq";
 
 import { redisConnection } from "../../db/redis.js";
 import { logger } from "../../utils/logger.js";
+import { reportBackendError } from "../../config/sentry.js";
 
 import { generateInsightsService } from "../insight/insight.service.js";
 import { processDueRecurringTransactionsService } from "../recurring/recurring.service.js";
@@ -195,6 +196,9 @@ const startJobWorkers = () => {
     });
 
     worker.on("failed", (job, err) => {
+      if (job && job.attemptsMade >= (job.opts.attempts ?? 1)) {
+        reportBackendError(err, "worker");
+      }
       logger.error(
         {
           err,

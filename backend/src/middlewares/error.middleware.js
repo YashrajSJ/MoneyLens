@@ -1,7 +1,12 @@
 import { ApiError } from "../utils/ApiError.js";
 import { logger } from "../utils/logger.js";
+import { reportBackendError } from "../config/sentry.js";
 
 const errorHandler = (err, req, res, next) => {
+  if (!(err instanceof ApiError) || err.statusCode >= 500) {
+    reportBackendError(err, "api");
+  }
+
   logger.error(
     {
       err,
