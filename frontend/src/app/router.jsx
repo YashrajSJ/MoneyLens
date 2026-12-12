@@ -4,6 +4,7 @@ import { AppLayout } from "../components/layout/AppLayout.jsx";
 import { PageLoader } from "../components/ui/PageLoader.jsx";
 import { useCurrentUser } from "../features/auth/hooks/useCurrentUser.js";
 import { DashboardPage } from "../pages/DashboardPage.jsx";
+import { LandingPage } from "../pages/LandingPage.jsx";
 import { LoginPage } from "../pages/LoginPage.jsx";
 import { NotFoundPage } from "../pages/NotFoundPage.jsx";
 import { RegisterPage } from "../pages/RegisterPage.jsx";
@@ -50,7 +51,7 @@ const PublicRoute = ({ children }) => {
 export const AppRouter = () => {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/" element={<LandingPage />} />
 
       <Route
         path="/login"
